@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>آزمایشگاه الگوریتم‌های بیوانفورماتیک | Bio-Algo Lab</title>
+
+  <!-- فونت فارسی وزیرمتن و فونت مونو برای اعداد و فرمول‌ها -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+          href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Vazirmatn:wght@400;500;600;700&display=swap"
+          rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Vazirmatn', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#0b1120] text-slate-100 select-none">
+<!-- نوار ابزار یک‌ردیفه بالا (توسط src/main.js پر می‌شود) -->
+<header
+        id="toolbar"
+        class="shrink-0 bg-slate-900/95 border-b border-slate-800 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2"
+></header>
+
+<!-- فضای کاری ۲ستونه (الگوریتم فعال اینجا mount می‌شود) -->
+<main
+        id="workspace"
+        class="flex-1 min-h-0 flex flex-col lg:flex-row-reverse overflow-hidden"
+></main>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

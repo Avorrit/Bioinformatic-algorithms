@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>آزمایشگاه Neighbor-Joining</title>
+
+  <!-- فونت فارسی وزیرمتن و فونت مونو برای اعداد و فرمول‌ها -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS & D3.js v7 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Vazirmatn', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    html, body {
+      font-family: 'Vazirmatn', system-ui, sans-serif;
+      background-color: #0b1120;
+      color: #f1f5f9;
+    }
+
+    .ltr-mono {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* جداول فشرده و مرتب */
+    .nj-table {
+      border-collapse: separate;
+      border-spacing: 3px;
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+      margin: 0 auto;
+    }
+    .nj-table th {
+      width: 44px;
+      height: 28px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #94a3b8;
+      text-align: center;
+      border-radius: 6px;
+      transition: background-color 0.15s, color 0.15s;
+    }
+    .nj-table td {
+      width: 44px;
+      height: 30px;
+      font-size: 12px;
+      text-align: center;
+      border-radius: 6px;
+      background-color: #0f172a;
+      border: 1px solid #1e293b;
+      color: #e2e8f0;
+      transition: background-color 0.12s, border-color 0.12s, color 0.12s, box-shadow 0.12s;
+      padding: 0;
+    }
+    .nj-table td.diag {
+      background-color: rgba(15, 23, 42, 0.4);
+      color: #475569;
+      border-color: rgba(30, 41, 59, 0.5);
+    }
+    .nj-table td.td-col {
+      background-color: rgba(245, 158, 11, 0.08);
+      border-color: rgba(245, 158, 11, 0.25);
+      color: #fbbf24;
+      font-weight: 700;
+    }
+    .nj-table td.win-cell {
+      background-color: rgba(16, 185, 129, 0.18);
+      border-color: #10b981;
+      color: #6ee7b7;
+      font-weight: 700;
+    }
+    .nj-table td.cross-hl {
+      background-color: rgba(56, 189, 248, 0.22) !important;
+      border-color: #38bdf8 !important;
+      color: #e0f2fe !important;
+      box-shadow: 0 0 0 1px #38bdf8;
+    }
+    .nj-table th.cross-hl-head {
+      background-color: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+    }
+
+    /* ورودی عددی داخل جدول D */
+    .nj-input {
+      width: 42px;
+      height: 28px;
+      background: transparent;
+      border: none;
+      color: #f8fafc;
+      text-align: center;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      outline: none;
+      -moz-appearance: textfield;
+    }
+    .nj-input::-webkit-outer-spin-button,
+    .nj-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .nj-input:focus {
+      background-color: rgba(99, 102, 241, 0.2);
+      border-radius: 5px;
+    }
+
+    /* استایل‌های SVG درخت D3 */
+    .d3-node { cursor: grab; }
+    .d3-node:active { cursor: grabbing; }
+    .d3-node circle {
+      transition: stroke 0.15s, stroke-width 0.15s, filter 0.15s;
+    }
+    .d3-node.cross-hl circle {
+      stroke: #38bdf8 !important;
+      stroke-width: 3.5px !important;
+      filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.85));
+    }
+
+    /* اسکرول‌بار ظریف */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#0b1120] text-slate-100 select-none">
+
+  <!-- ==================== نوار ابزار بالا (یک ردیف فشرده) ==================== -->
+  <header class="shrink-0 bg-slate-900/95 border-b border-slate-800 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+    <!-- عنوان -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center text-xs font-bold ltr-mono text-white shadow shadow-indigo-500/30">
+        NJ
+      </div>
+      <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-100">آزمایشگاه Neighbor-Joining</h1>
+    </div>
+
+    <!-- انتخابگر مثال + تعداد برگ -->
+    <div class="flex flex-wrap items-center gap-1.5">
+      <select id="presetSelect" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500 cursor-pointer">
+        <option value="book4">مثال کتاب (۴ برگ)</option>
+        <option value="tree5">درخت ۵ برگی</option>
+        <option value="tree6">درخت ۶ برگی</option>
+        <option value="random">تصادفی</option>
+      </select>
+
+      <div class="inline-flex items-center bg-slate-800 border border-slate-700 rounded-lg p-0.5">
+        <button id="btnRemoveLeaf" class="px-2 py-1 text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-700 rounded-md transition disabled:opacity-35" title="کاهش تعداد برگ">
+          − برگ
+        </button>
+        <span id="leafCountBadge" class="px-2 text-xs font-bold text-indigo-400 ltr-mono">n=4</span>
+        <button id="btnAddLeaf" class="px-2 py-1 text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-700 rounded-md transition disabled:opacity-35" title="افزایش تعداد برگ">
+          + برگ
+        </button>
+      </div>
+    </div>
+
+    <!-- کنترل‌های گام‌به‌گام -->
+    <div class="flex items-center gap-1.5">
+      <button id="btnPrev" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition disabled:opacity-35">
+        قبلی
+      </button>
+      <button id="btnPlay" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition min-w-[68px]">
+        پخش
+      </button>
+      <button id="btnNext" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition disabled:opacity-35">
+        بعدی
+      </button>
+      <button id="btnReset" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 hover:text-rose-300 border border-slate-700 text-xs font-medium transition">
+        ریست
+      </button>
+      <span id="stepBadge" class="mr-1 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-semibold text-cyan-300 whitespace-nowrap">
+        گام ۱ از ۵
+      </span>
+    </div>
+  </header>
+
+  <!-- ==================== فضای کاری ۲ ستونه (100vh) ==================== -->
+  <main class="flex-1 min-h-0 flex flex-col lg:flex-row-reverse overflow-hidden">
+
+    <!-- ستون چپ (~58%): بوم تعاملی D3.js -->
+    <section class="relative w-full lg:w-[58%] h-[46vh] lg:h-full bg-[#070b14] border-b lg:border-b-0 lg:border-r border-slate-800 overflow-hidden">
+      <svg id="treeSvg" class="w-full h-full block"></svg>
+
+      <!-- برچسب وضعیت مرحله روی گوشه بالا-راست بوم -->
+      <div class="absolute top-3 right-3 pointer-events-none flex items-center gap-2">
+        <span id="canvasStatusBadge" class="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-700/80 text-xs font-medium text-slate-200 backdrop-blur-sm">
+          درخت ستاره‌ای اولیه
+        </span>
+      </div>
+
+      <!-- دکمه مرتب‌سازی نما (Reset View) -->
+      <button id="btnResetView" class="absolute top-3 left-3 px-2.5 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-xs font-medium text-slate-300 hover:text-white flex items-center gap-1.5 transition backdrop-blur-sm" title="بازنشانی زوم و چیدمان">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        <span>مرتب‌سازی نما</span>
+      </button>
+
+      <!-- راهنمای خیلی ریز پایین بوم -->
+      <div class="absolute bottom-2.5 right-3 pointer-events-none text-[11px] text-slate-500">
+        گره‌ها را بکشید (Drag) • اسکرول برای زوم
+      </div>
+    </section>
+
+    <!-- ستون راست (~42%): ماتریس D، ماتریس D* و نوار فرمول زنده -->
+    <section class="w-full lg:w-[42%] flex-1 lg:h-full flex flex-col justify-between bg-slate-900/50 overflow-y-auto p-3 sm:p-4 gap-3">
+      <div class="space-y-3">
+        <!-- کارت ماتریس فاصله D -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+              <h2 class="text-xs sm:text-sm font-bold text-slate-200">
+                ماتریس فاصله <span class="ltr-mono text-sky-400">D</span>
+              </h2>
+            </div>
+            <button id="btnEditInput" class="hidden px-2 py-0.5 rounded-md bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-[11px] font-medium text-indigo-300 transition">
+              ویرایش ورودی
+            </button>
+            <span id="editHint" class="text-[11px] text-slate-400">قابل ویرایش مستقیم</span>
+          </div>
+          <div id="matrixDWrap" class="overflow-x-auto py-0.5"></div>
+        </div>
+
+        <!-- کارت ماتریس همسایه‌یابی D* -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <h2 class="text-xs sm:text-sm font-bold text-slate-200">
+                ماتریس همسایه‌یابی <span class="ltr-mono text-emerald-400">D*</span>
+              </h2>
+            </div>
+            <span class="text-[11px] text-slate-400 ltr-mono">(n-2)·D[i,j] - TD(i) - TD(j)</span>
+          </div>
+          <div id="matrixDStarWrap" class="overflow-x-auto py-0.5"></div>
+        </div>
+      </div>
+
+      <!-- نوار فرمول زنده پایین ستون راست -->
+      <div class="shrink-0 bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1">
+        <div id="formulaTitle" class="text-[11px] font-semibold text-slate-400">
+          محاسبه‌ی زنده (روی هر خانه از D* هاور کنید):
+        </div>
+        <div id="formulaContent" class="ltr-mono text-xs sm:text-[12.5px] text-cyan-300 leading-relaxed break-words">
+          —
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // ابزارهای کمکی و مثال‌های پیش‌فرض (کاملاً افزایشی / Additive)
+      // =========================================================================
+      const fmt = (val) => {
+        if (!Number.isFinite(val)) return '—';
+        const rounded = Math.round(val * 10) / 10;
+        const clean = Math.abs(rounded) < 1e-9 ? 0 : rounded;
+        return Number.isInteger(clean) ? String(clean) : clean.toFixed(1);
+      };
+
+      const cloneMat = (m) => m.map(r => r.slice());
+      const eKey = (u, v) => (u < v ? `${u}--${v}` : `${v}--${u}`);
+
+      const PRESETS = {
+        book4: {
+          labels: ['i', 'j', 'k', 'l'],
+          matrix: [
+            [0, 13, 21, 22],
+            [13, 0, 12, 13],
+            [21, 12, 0, 13],
+            [22, 13, 13, 0]
+          ]
+        },
+        tree5: {
+          labels: ['A', 'B', 'C', 'D', 'E'],
+          matrix: [
+            [0, 8, 13, 12, 17],
+            [8, 0, 15, 14, 19],
+            [13, 15, 0, 11, 16],
+            [12, 14, 11, 0, 9],
+            [17, 19, 16, 9, 0]
+          ]
+        },
+        tree6: {
+          labels: ['A', 'B', 'C', 'D', 'E', 'F'],
+          matrix: [
+            [0, 6, 10, 11, 16, 18],
+            [6, 0, 12, 13, 18, 20],
+            [10, 12, 0, 11, 16, 18],
+            [11, 13, 11, 0, 9, 11],
+            [16, 18, 16, 9, 0, 10],
+            [18, 20, 18, 11, 10, 0]
+          ]
+        }
+      };
+
+      /**
+       * تولید یک درخت بی‌ریشه‌ی تصادفی با وزن‌های صحیح مثبت و محاسبه‌ی ماتریس فاصله‌ی دقیق آن
+       * تا الگوریتم NJ همیشه یال‌های مثبت و تمیز بازسازی کند.
+       */
+      function generateAdditiveMatrix(n) {
+        const labels = Array.from({ length: n }, (_, i) => String.fromCharCode(65 + i));
+        const adj = new Map();
+        const addEdge = (u, v, w) => {
+          if (!adj.has(u)) adj.set(u, []);
+          if (!adj.has(v)) adj.set(v, []);
+          adj.get(u).push({ to: v, w });
+          adj.get(v).push({ to: u, w });
+        };
+        const randW = () => 2 + Math.floor(Math.random() * 11);
+
+        // شروع با یک درخت ۳برگی و اضافه کردن تدریجی برگ‌ها روی یال‌های موجود
+        const edges = [];
+        const addE = (u, v, w) => edges.push({ u, v, w });
+        addE(labels[0], 'x0', randW());
+        addE(labels[1], 'x0', randW());
+        addE(labels[2], 'x0', randW());
+
+        let intId = 1;
+        for (let i = 3; i < n; i++) {
+          const pick = Math.floor(Math.random() * edges.length);
+          const old = edges.splice(pick, 1)[0];
+          const mid = `x${intId++}`;
+          const w1 = Math.max(2, Math.floor(old.w / 2));
+          const w2 = Math.max(2, old.w - w1);
+          addE(old.u, mid, w1);
+          addE(mid, old.v, w2);
+          addE(mid, labels[i], randW());
+        }
+
+        edges.forEach(e => addEdge(e.u, e.v, e.w));
+
+        const matrix = Array.from({ length: n }, () => Array(n).fill(0));
+        const dfs = (curr, parent, dist, startIdx) => {
+          const idx = labels.indexOf(curr);
+          if (idx !== -1) matrix[startIdx][idx] = dist;
+          for (const e of adj.get(curr) || []) {
+            if (e.to !== parent) dfs(e.to, curr, dist + e.w, startIdx);
+          }
+        };
+        for (let i = 0; i < n; i++) dfs(labels[i], null, 0, i);
+        return { labels, matrix };
+      }
+
+      // =========================================================================
+      // موتور خالص الگوریتم Neighbor-Joining (تولید فریم‌های مرحله‌به‌مرحله)
+      // =========================================================================
+      function computeNJFrames(initLabels, initMatrix) {
+        const frames = [];
+        let labels = initLabels.slice();
+        let D = cloneMat(initMatrix);
+        const solidEdges = new Map(); // canonical key -> { source, target, weight, isNew }
+        let mergeIdx = 0;
+
+        const buildGraph = (activeLabels, showHub, highlightPair, newEdgeKeys) => {
+          const nodeSet = new Set();
+          const links = [];
+
+          // ۱. یال‌های قطعی (solid) — دقیقاً یک بار به ازای هر یال
+          for (const [k, e] of solidEdges.entries()) {
+            nodeSet.add(e.source);
+            nodeSet.add(e.target);
+            links.push({
+              id: k,
+              source: e.source,
+              target: e.target,
+              weight: e.weight,
+              dashed: false,
+              isNew: newEdgeKeys.has(k),
+              isWin: false
+            });
+          }
+
+          // ۲. یال‌های خط‌چین به گره مرکزی "*" برای گره‌های فعال حل‌نشده
+          if (showHub && activeLabels.length > 2) {
+            nodeSet.add('*');
+            for (const lbl of activeLabels) {
+              nodeSet.add(lbl);
+              const isWin = highlightPair ? (lbl === highlightPair[0] || lbl === highlightPair[1]) : false;
+              links.push({
+                id: eKey(lbl, '*'),
+                source: lbl,
+                target: '*',
+                weight: null,
+                dashed: true,
+                isNew: false,
+                isWin
+              });
+            }
+          }
+
+          const nodes = [...nodeSet].map(id => ({
+            id,
+            kind: id === '*' ? 'hub' : (/^m\d+$/.test(id) ? 'internal' : 'leaf'),
+            isWin: highlightPair ? (id === highlightPair[0] || id === highlightPair[1]) : false,
+            isNewInternal: newEdgeKeys.size > 0 && id === `m${mergeIdx}`
+          }));
+
+          return { nodes, links };
+        };
+
+        const calcDStar = (mat) => {
+          const n = mat.length;
+          const TD = mat.map(r => r.reduce((a, b) => a + b, 0));
+          const Dstar = Array.from({ length: n }, () => Array(n).fill(0));
+          let minVal = Infinity;
+          let minPair = [0, 1];
+          for (let r = 0; r < n; r++) {
+            for (let c = 0; c < n; c++) {
+              if (r === c) continue;
+              Dstar[r][c] = (n - 2) * mat[r][c] - TD[r] - TD[c];
+              if (r < c && Dstar[r][c] < minVal - 1e-9) {
+                minVal = Dstar[r][c];
+                minPair = [r, c];
+              }
+            }
+          }
+          const ties = [];
+          for (let r = 0; r < n; r++) {
+            for (let c = r + 1; c < n; c++) {
+              if (Math.abs(Dstar[r][c] - minVal) < 1e-7) ties.push([r, c]);
+            }
+          }
+          return { TD, Dstar, minVal, minPair, ties };
+        };
+
+        // گام ۰: حالت اولیه (درخت ستاره‌ای + ماتریس D قابل ویرایش + D* زنده)
+        const initCalc = calcDStar(D);
+        frames.push({
+          type: 'init',
+          status: 'گام آغازین: درخت ستاره‌ای و ماتریس ورودی',
+          labels: labels.slice(),
+          D: cloneMat(D),
+          TD: initCalc.TD,
+          Dstar: initCalc.Dstar,
+          minPair: initCalc.minPair,
+          ties: initCalc.ties,
+          winLabels: [labels[initCalc.minPair[0]], labels[initCalc.minPair[1]]],
+          graph: buildGraph(labels, true, null, new Set()),
+          mergeInfo: null
+        });
+
+        // تکرارهای الگوریتم تا رسیدن به ۲ گره فعال
+        while (labels.length > 2) {
+          const n = labels.length;
+          const { TD, Dstar, minPair, ties } = calcDStar(D);
+          const [wi, wj] = minPair;
+          const li = labels[wi], lj = labels[wj];
+
+          // گام فرد: انتخاب کمترین درایه در D*
+          frames.push({
+            type: 'select',
+            status: `انتخاب همسایه‌ها در D*: (${li}, ${lj})`,
+            labels: labels.slice(),
+            D: cloneMat(D),
+            TD,
+            Dstar,
+            minPair,
+            ties,
+            winLabels: [li, lj],
+            graph: buildGraph(labels, true, [li, lj], new Set()),
+            mergeInfo: null
+          });
+
+          // محاسبه‌ی Δ و LimbLength
+          const delta = (TD[wi] - TD[wj]) / (n - 2);
+          const limbI = 0.5 * (D[wi][wj] + delta);
+          const limbJ = 0.5 * (D[wi][wj] - delta);
+
+          mergeIdx++;
+          const mName = `m${mergeIdx}`;
+          const k1 = eKey(li, mName);
+          const k2 = eKey(lj, mName);
+          solidEdges.set(k1, { source: li, target: mName, weight: limbI });
+          solidEdges.set(k2, { source: lj, target: mName, weight: limbJ });
+          const newKeys = new Set([k1, k2]);
+
+          // ساخت ماتریس کاهش‌یافته‌ی D'
+          const remIdx = [];
+          for (let i = 0; i < n; i++) if (i !== wi && i !== wj) remIdx.push(i);
+          const newLabels = [mName, ...remIdx.map(i => labels[i])];
+          const newD = Array.from({ length: newLabels.length }, () => Array(newLabels.length).fill(0));
+          for (let r = 0; r < remIdx.length; r++) {
+            const k = remIdx[r];
+            const dkm = 0.5 * (D[k][wi] + D[k][wj] - D[wi][wj]);
+            newD[0][r + 1] = dkm;
+            newD[r + 1][0] = dkm;
+          }
+          for (let r = 0; r < remIdx.length; r++) {
+            for (let c = 0; c < remIdx.length; c++) {
+              newD[r + 1][c + 1] = D[remIdx[r]][remIdx[c]];
+            }
+          }
+
+          const isFinal = newLabels.length === 2;
+          if (isFinal) {
+            const fk = eKey(newLabels[0], newLabels[1]);
+            solidEdges.set(fk, { source: newLabels[0], target: newLabels[1], weight: newD[0][1] });
+            newKeys.add(fk);
+          }
+
+          const nextCalc = isFinal ? null : calcDStar(newD);
+
+          // گام زوج: ادغام و کاهش ماتریس (یا تکمیل درخت نهایی)
+          frames.push({
+            type: isFinal ? 'final' : 'merge',
+            status: isFinal
+              ? `ادغام ${li} و ${lj} در ${mName} و اتصال نهایی درخت`
+              : `ادغام (${li}, ${lj}) ← ${mName} و کاهش ماتریس`,
+            labels: newLabels.slice(),
+            D: cloneMat(newD),
+            TD: newD.map(r => r.reduce((a, b) => a + b, 0)),
+            Dstar: nextCalc ? nextCalc.Dstar : null,
+            minPair: nextCalc ? nextCalc.minPair : null,
+            ties: nextCalc ? nextCalc.ties : [],
+            winLabels: nextCalc ? [newLabels[nextCalc.minPair[0]], newLabels[nextCalc.minPair[1]]] : null,
+            graph: buildGraph(newLabels, !isFinal, null, newKeys),
+            mergeInfo: {
+              li, lj, mName,
+              dij: D[wi][wj],
+              delta, limbI, limbJ,
+              sampleK: remIdx.length > 0 ? labels[remIdx[0]] : null,
+              sampleDkm: remIdx.length > 0 ? newD[0][1] : null,
+              finalPair: isFinal ? [newLabels[0], newLabels[1], newD[0][1]] : null
+            }
+          });
+
+          labels = newLabels;
+          D = newD;
+        }
+
+        return frames;
+      }
+
+      // =========================================================================
+      // وضعیت سراسری برنامه
+      // =========================================================================
+      const state = {
+        labels: PRESETS.book4.labels.slice(),
+        matrix: cloneMat(PRESETS.book4.matrix),
+        frames: [],
+        step: 0,
+        playTimer: null,
+        hoverPair: null // { a, b } بر اساس نام گره
+      };
+
+      // =========================================================================
+      // موتور گراف D3.js v7 (Force Simulation + Drag + Zoom/Pan)
+      // =========================================================================
+      const svg = d3.select('#treeSvg');
+      const zoomLayer = svg.append('g').attr('class', 'zoom-layer');
+      const linkGroup = zoomLayer.append('g').attr('class', 'links');
+      const badgeGroup = zoomLayer.append('g').attr('class', 'badges');
+      const nodeGroup = zoomLayer.append('g').attr('class', 'nodes');
+
+      const zoomBehavior = d3.zoom()
+        .scaleExtent([0.45, 2.5])
+        .on('zoom', (event) => zoomLayer.attr('transform', event.transform));
+      svg.call(zoomBehavior);
+
+      const savedPositions = new Map(); // نگهداری مختصات گره‌ها بین گام‌ها برای انتقال نرم
+      let simulation = null;
+      let simNodes = [];
+      let simLinks = [];
+
+      function getCanvasSize() {
+        const rect = document.getElementById('treeSvg').getBoundingClientRect();
+        return { w: rect.width || 600, h: rect.height || 440 };
+      }
+
+      function renderD3Graph(frame, resetPositions = false) {
+        const { w, h } = getCanvasSize();
+        const cx = w / 2, cy = h / 2;
+        if (resetPositions) savedPositions.clear();
+
+        // ساخت لیست گره‌ها با حفظ موقعیت قبلی
+        const leaves = frame.graph.nodes.filter(n => n.kind === 'leaf').map(n => n.id);
+        simNodes = frame.graph.nodes.map(n => {
+          const prev = savedPositions.get(n.id);
+          if (prev) {
+            return { ...n, x: prev.x, y: prev.y, vx: prev.vx * 0.2, vy: prev.vy * 0.2 };
+          }
+          if (n.kind === 'hub') return { ...n, x: cx, y: cy };
+          if (n.kind === 'internal') {
+            return { ...n, x: cx + (Math.random() - 0.5) * 40, y: cy + (Math.random() - 0.5) * 40 };
+          }
+          const idx = leaves.indexOf(n.id);
+          const angle = -Math.PI / 2 + (idx * 2 * Math.PI) / Math.max(1, leaves.length);
+          const rad = Math.min(w, h) * 0.32;
+          return { ...n, x: cx + Math.cos(angle) * rad, y: cy + Math.sin(angle) * rad };
+        });
+
+        simLinks = frame.graph.links.map(l => ({ ...l }));
+
+        // ۱. رسم یال‌ها
+        const linkSel = linkGroup.selectAll('line')
+          .data(simLinks, d => d.id)
+          .join(
+            enter => enter.append('line')
+              .attr('stroke-linecap', 'round')
+              .attr('opacity', 0)
+              .call(el => el.transition().duration(240).attr('opacity', 1)),
+            update => update,
+            exit => exit.transition().duration(180).attr('opacity', 0).remove()
+          )
+          .attr('stroke', d => {
+            if (d.isWin) return '#f59e0b';
+            if (d.isNew) return '#10b981';
+            return d.dashed ? '#475569' : '#64748b';
+          })
+          .attr('stroke-width', d => (d.isWin || d.isNew ? 3 : (d.dashed ? 1.8 : 2.5)))
+          .attr('stroke-dasharray', d => (d.dashed ? '5,5' : null));
+
+        // ۲. رسم برچسب وزن یال‌های قطعی (دقیقاً یک badge به ازای هر یال)
+        const solidLinks = simLinks.filter(l => !l.dashed && l.weight !== null);
+        const badgeSel = badgeGroup.selectAll('g.edge-badge')
+          .data(solidLinks, d => d.id)
+          .join(
+            enter => {
+              const g = enter.append('g').attr('class', 'edge-badge').attr('opacity', 0);
+              g.append('rect')
+                .attr('x', -18).attr('y', -10).attr('width', 36).attr('height', 20)
+                .attr('rx', 10).attr('fill', '#0f172a').attr('stroke-width', 1.3);
+              g.append('text')
+                .attr('text-anchor', 'middle').attr('dy', '0.35em')
+                .attr('font-family', 'JetBrains Mono, monospace')
+                .attr('font-size', 11).attr('font-weight', 700);
+              return g.call(el => el.transition().duration(240).attr('opacity', 1));
+            },
+            update => update,
+            exit => exit.remove()
+          );
+
+        badgeSel.select('rect')
+          .attr('stroke', d => (d.isNew ? '#10b981' : '#334155'));
+        badgeSel.select('text')
+          .attr('fill', d => (d.isNew ? '#6ee7b7' : '#e2e8f0'))
+          .text(d => fmt(d.weight));
+
+        // ۳. رسم گره‌ها
+        const nodeSel = nodeGroup.selectAll('g.d3-node')
+          .data(simNodes, d => d.id)
+          .join(
+            enter => {
+              const g = enter.append('g')
+                .attr('class', 'd3-node')
+                .attr('data-id', d => d.id);
+              g.append('circle');
+              g.append('text')
+                .attr('text-anchor', 'middle')
+                .attr('dy', '0.35em')
+                .attr('font-family', 'JetBrains Mono, monospace')
+                .attr('font-weight', 700)
+                .attr('pointer-events', 'none');
+              return g;
+            },
+            update => update,
+            exit => exit.transition().duration(180).attr('opacity', 0).remove()
+          );
+
+        nodeSel.select('circle')
+          .attr('r', d => (d.kind === 'hub' ? 14 : (d.kind === 'internal' ? 18 : 20)))
+          .attr('fill', d => {
+            if (d.kind === 'hub') return '#0f172a';
+            if (d.isWin) return '#064e3b';
+            if (d.isNewInternal) return '#064e3b';
+            return d.kind === 'leaf' ? '#312e81' : '#1e293b';
+          })
+          .attr('stroke', d => {
+            if (d.kind === 'hub') return '#475569';
+            if (d.isWin || d.isNewInternal) return '#10b981';
+            return d.kind === 'leaf' ? '#818cf8' : '#38bdf8';
+          })
+          .attr('stroke-width', d => (d.isWin || d.isNewInternal ? 3 : 2.2))
+          .attr('stroke-dasharray', d => (d.kind === 'hub' ? '4,3' : null));
+
+        nodeSel.select('text')
+          .attr('font-size', d => (d.kind === 'hub' ? 14 : 12.5))
+          .attr('fill', d => (d.kind === 'hub' ? '#64748b' : '#f8fafc'))
+          .text(d => d.id);
+
+        // قابلیت Drag & Drop گره‌ها
+        nodeSel.call(
+          d3.drag()
+            .on('start', (event, d) => {
+              if (!event.active && simulation) simulation.alphaTarget(0.25).restart();
+              d.fx = d.x; d.fy = d.y;
+            })
+            .on('drag', (event, d) => {
+              d.fx = event.x; d.fy = event.y;
+            })
+            .on('end', (event, d) => {
+              if (!event.active && simulation) simulation.alphaTarget(0);
+              d.fx = null; d.fy = null;
+            })
+        );
+
+        // راه‌اندازی Force Simulation
+        if (simulation) simulation.stop();
+        simulation = d3.forceSimulation(simNodes)
+          .force('link', d3.forceLink(simLinks).id(d => d.id).distance(d => (d.dashed ? 96 : 108)).strength(0.85))
+          .force('charge', d3.forceManyBody().strength(-520))
+          .force('center', d3.forceCenter(cx, cy))
+          .force('collide', d3.forceCollide().radius(42).iterations(2))
+          .alpha(0.75)
+          .alphaDecay(0.035)
+          .on('tick', () => {
+            linkSel
+              .attr('x1', d => d.source.x).attr('y1', d => d.source.y)
+              .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+
+            badgeSel.attr('transform', d => {
+              const mx = (d.source.x + d.target.x) / 2;
+              const my = (d.source.y + d.target.y) / 2;
+              return `translate(${mx}, ${my})`;
+            });
+
+            nodeSel.attr('transform', d => {
+              savedPositions.set(d.id, { x: d.x, y: d.y, vx: d.vx || 0, vy: d.vy || 0 });
+              return `translate(${d.x}, ${d.y})`;
+            });
+          });
+      }
+
+      // =========================================================================
+      // رندر ماتریس‌ها، هایلایت متقابل و نوار فرمول زنده
+      // =========================================================================
+      function applyCrossHighlight() {
+        const pair = state.hoverPair;
+        // پاک‌سازی کلاس‌های قبلی
+        document.querySelectorAll('.cross-hl').forEach(el => el.classList.remove('cross-hl'));
+        document.querySelectorAll('.cross-hl-head').forEach(el => el.classList.remove('cross-hl-head'));
+        nodeGroup.selectAll('g.d3-node').classed('cross-hl', false);
+
+        if (!pair) return;
+        const { a, b } = pair;
+
+        // هایلایت خانه (a,b) و (b,a) در D و D*
+        document.querySelectorAll(`[data-pair="${a}|${b}"], [data-pair="${b}|${a}"]`)
+          .forEach(el => el.classList.add('cross-hl'));
+
+        // هایلایت TD(a) و TD(b)
+        document.querySelectorAll(`[data-td="${a}"], [data-td="${b}"]`)
+          .forEach(el => el.classList.add('cross-hl'));
+
+        // هایلایت هدرها
+        document.querySelectorAll(`[data-head="${a}"], [data-head="${b}"]`)
+          .forEach(el => el.classList.add('cross-hl-head'));
+
+        // هایلایت گره‌های a و b روی درخت D3
+        nodeGroup.selectAll('g.d3-node')
+          .classed('cross-hl', d => d.id === a || d.id === b);
+      }
+
+      function updateFormulaBar(frame) {
+        const titleEl = document.getElementById('formulaTitle');
+        const contentEl = document.getElementById('formulaContent');
+
+        // اگر کاربر روی خانه‌ای از D* هاور کرده باشد، همیشه فرمول همان خانه را نشان بده
+        if (state.hoverPair && frame.Dstar) {
+          const { a, b } = state.hoverPair;
+          const ai = frame.labels.indexOf(a);
+          const bi = frame.labels.indexOf(b);
+          if (ai !== -1 && bi !== -1 && ai !== bi) {
+            const n = frame.labels.length;
+            titleEl.textContent = `محاسبه‌ی D*[${a}, ${b}] (هاور زنده):`;
+            contentEl.innerHTML =
+              `D*[${a},${b}] = (${n}-2)·${fmt(frame.D[ai][bi])} - ${fmt(frame.TD[ai])} - ${fmt(frame.TD[bi])} = <span class="text-emerald-400 font-bold">${fmt(frame.Dstar[ai][bi])}</span>`;
+            return;
+          }
+        }
+
+        // در گام ادغام یا گام نهایی: نمایش Δ، LimbLength و قاعده‌ی D'
+        if ((frame.type === 'merge' || frame.type === 'final') && frame.mergeInfo) {
+          const m = frame.mergeInfo;
+          titleEl.textContent = `محاسبات ادغام (${m.li}, ${m.lj}) ← ${m.mName}:`;
+          const line1 = `Δ(${m.li},${m.lj}) = ${fmt(m.delta)}  |  Limb(${m.li}) = <span class="text-emerald-400 font-bold">${fmt(m.limbI)}</span>  |  Limb(${m.lj}) = <span class="text-emerald-400 font-bold">${fmt(m.limbJ)}</span>`;
+          const line2 = m.finalPair
+            ? `Final Edge(${m.finalPair[0]}, ${m.finalPair[1]}) = <span class="text-emerald-400 font-bold">${fmt(m.finalPair[2])}</span>`
+            : `D'[k,${m.mName}] = (D[k,${m.li}] + D[k,${m.lj}] - ${fmt(m.dij)}) / 2` + (m.sampleK ? `  →  D'[${m.sampleK},${m.mName}] = ${fmt(m.sampleDkm)}` : '');
+          contentEl.innerHTML = `<div>${line1}</div><div class="text-slate-400">${line2}</div>`;
+          return;
+        }
+
+        // پیش‌فرض در گام ۰ و گام انتخاب: نمایش فرمول جفت برنده‌ی D*
+        if (frame.Dstar && frame.minPair) {
+          const [i, j] = frame.minPair;
+          const li = frame.labels[i], lj = frame.labels[j];
+          const n = frame.labels.length;
+          titleEl.textContent = `کمترین درایه‌ی D* (جفت برنده):`;
+          contentEl.innerHTML =
+            `D*[${li},${lj}] = (${n}-2)·${fmt(frame.D[i][j])} - ${fmt(frame.TD[i])} - ${fmt(frame.TD[j])} = <span class="text-emerald-400 font-bold">${fmt(frame.Dstar[i][j])}</span>`;
+        }
+      }
+
+      function renderMatrices(frame) {
+        const isEditable = (state.step === 0);
+        document.getElementById('btnEditInput').classList.toggle('hidden', isEditable);
+        document.getElementById('editHint').classList.toggle('hidden', !isEditable);
+
+        // ۱. رندر ماتریس D + ستون TD
+        let dHtml = `<table class="nj-table"><thead><tr><th></th>`;
+        frame.labels.forEach(l => { dHtml += `<th data-head="${l}">${l}</th>`; });
+        dHtml += `<th class="text-amber-400">TD</th></tr></thead><tbody>`;
+
+        frame.D.forEach((row, r) => {
+          const rl = frame.labels[r];
+          dHtml += `<tr><th data-head="${rl}">${rl}</th>`;
+          row.forEach((val, c) => {
+            const cl = frame.labels[c];
+            if (r === c) {
+              dHtml += `<td class="diag">0</td>`;
+            } else if (isEditable) {
+              dHtml += `<td data-pair="${rl}|${cl}"><input type="number" step="1" min="0" class="nj-input" data-r="${r}" data-c="${c}" value="${fmt(val)}" /></td>`;
+            } else {
+              dHtml += `<td data-pair="${rl}|${cl}">${fmt(val)}</td>`;
+            }
+          });
+          dHtml += `<td class="td-col" data-td="${rl}">${fmt(frame.TD[r])}</td></tr>`;
+        });
+        dHtml += `</tbody></table>`;
+        const dWrap = document.getElementById('matrixDWrap');
+        dWrap.innerHTML = dHtml;
+
+        // اتصال رویداد ویرایش مستقیم در گام ۰
+        if (isEditable) {
+          dWrap.querySelectorAll('input.nj-input').forEach(inp => {
+            inp.addEventListener('change', (e) => {
+              const r = Number(e.target.dataset.r);
+              const c = Number(e.target.dataset.c);
+              const v = Math.max(0, Number(e.target.value) || 0);
+              state.matrix[r][c] = v;
+              state.matrix[c][r] = v;
+              rebuildAndRender(true);
+            });
+          });
+        }
+
+        // ۲. رندر ماتریس D*
+        const dsWrap = document.getElementById('matrixDStarWrap');
+        if (!frame.Dstar) {
+          dsWrap.innerHTML = `<div class="text-center py-4 text-xs text-slate-500">درخت نهایی با ۲ گره باقی‌مانده تکمیل شد.</div>`;
+        } else {
+          let dsHtml = `<table class="nj-table"><thead><tr><th></th>`;
+          frame.labels.forEach(l => { dsHtml += `<th data-head="${l}">${l}</th>`; });
+          dsHtml += `</tr></thead><tbody>`;
+
+          frame.Dstar.forEach((row, r) => {
+            const rl = frame.labels[r];
+            dsHtml += `<tr><th data-head="${rl}">${rl}</th>`;
+            row.forEach((val, c) => {
+              const cl = frame.labels[c];
+              if (r === c) {
+                dsHtml += `<td class="diag">—</td>`;
+              } else {
+                const isWin = frame.ties.some(([tr, tc]) => (tr === r && tc === c) || (tr === c && tc === r));
+                dsHtml += `<td class="cursor-pointer ${isWin ? 'win-cell' : ''}" data-ds-a="${rl}" data-ds-b="${cl}" data-pair="${rl}|${cl}">${fmt(val)}</td>`;
+              }
+            });
+            dsHtml += `</tr>`;
+          });
+          dsHtml += `</tbody></table>`;
+          dsWrap.innerHTML = dsHtml;
+
+          // هاور روی خانه‌های D* برای هایلایت متقابل و فرمول زنده
+          dsWrap.querySelectorAll('td[data-ds-a]').forEach(td => {
+            td.addEventListener('mouseenter', () => {
+              state.hoverPair = { a: td.dataset.dsA, b: td.dataset.dsB };
+              applyCrossHighlight();
+              updateFormulaBar(frame);
+            });
+            td.addEventListener('mouseleave', () => {
+              state.hoverPair = null;
+              applyCrossHighlight();
+              updateFormulaBar(frame);
+            });
+          });
+        }
+      }
+
+      function renderUI(resetPositions = false) {
+        const frame = state.frames[state.step];
+        if (!frame) return;
+
+        state.hoverPair = null;
+        document.getElementById('stepBadge').textContent = `گام ${state.step + 1} از ${state.frames.length}`;
+        document.getElementById('canvasStatusBadge').textContent = frame.status;
+        document.getElementById('leafCountBadge').textContent = `n=${state.labels.length}`;
+        document.getElementById('btnPrev').disabled = state.step === 0;
+        document.getElementById('btnNext').disabled = state.step === state.frames.length - 1;
+        document.getElementById('btnRemoveLeaf').disabled = state.labels.length <= 3;
+        document.getElementById('btnAddLeaf').disabled = state.labels.length >= 8;
+
+        renderMatrices(frame);
+        updateFormulaBar(frame);
+        renderD3Graph(frame, resetPositions);
+      }
+
+      function rebuildAndRender(keepStep = false, resetPositions = false) {
+        state.frames = computeNJFrames(state.labels, state.matrix);
+        if (!keepStep || state.step >= state.frames.length) state.step = 0;
+        renderUI(resetPositions);
+      }
+
+      // =========================================================================
+      // رویدادهای نوار ابزار و کنترل‌ها
+      // =========================================================================
+      function stopPlay() {
+        if (state.playTimer) {
+          clearInterval(state.playTimer);
+          state.playTimer = null;
+        }
+        document.getElementById('btnPlay').textContent = 'پخش';
+      }
+
+      document.getElementById('btnPrev').addEventListener('click', () => {
+        stopPlay();
+        if (state.step > 0) { state.step--; renderUI(); }
+      });
+
+      document.getElementById('btnNext').addEventListener('click', () => {
+        stopPlay();
+        if (state.step < state.frames.length - 1) { state.step++; renderUI(); }
+      });
+
+      document.getElementById('btnPlay').addEventListener('click', () => {
+        if (state.playTimer) { stopPlay(); return; }
+        if (state.step === state.frames.length - 1) { state.step = 0; renderUI(); }
+        document.getElementById('btnPlay').textContent = 'توقف';
+        state.playTimer = setInterval(() => {
+          if (state.step < state.frames.length - 1) {
+            state.step++;
+            renderUI();
+          } else {
+            stopPlay();
+          }
+        }, 1500);
+      });
+
+      document.getElementById('btnReset').addEventListener('click', () => {
+        stopPlay();
+        state.step = 0;
+        renderUI(true);
+      });
+
+      document.getElementById('btnEditInput').addEventListener('click', () => {
+        stopPlay();
+        state.step = 0;
+        renderUI();
+      });
+
+      document.getElementById('btnResetView').addEventListener('click', () => {
+        svg.transition().duration(300).call(zoomBehavior.transform, d3.zoomIdentity);
+        renderUI(true);
+      });
+
+      // انتخاب مثال پیش‌فرض
+      document.getElementById('presetSelect').addEventListener('change', (e) => {
+        stopPlay();
+        const val = e.target.value;
+        if (val === 'random') {
+          const rnd = generateAdditiveMatrix(state.labels.length);
+          state.labels = rnd.labels;
+          state.matrix = rnd.matrix;
+        } else {
+          state.labels = PRESETS[val].labels.slice();
+          state.matrix = cloneMat(PRESETS[val].matrix);
+        }
+        rebuildAndRender(false, true);
+      });
+
+      // افزایش و کاهش تعداد برگ (۳ تا ۸ برگ)
+      document.getElementById('btnAddLeaf').addEventListener('click', () => {
+        if (state.labels.length >= 8) return;
+        stopPlay();
+        const rnd = generateAdditiveMatrix(state.labels.length + 1);
+        state.labels = rnd.labels;
+        state.matrix = rnd.matrix;
+        document.getElementById('presetSelect').value = 'random';
+        rebuildAndRender(false, true);
+      });
+
+      document.getElementById('btnRemoveLeaf').addEventListener('click', () => {
+        if (state.labels.length <= 3) return;
+        stopPlay();
+        const rnd = generateAdditiveMatrix(state.labels.length - 1);
+        state.labels = rnd.labels;
+        state.matrix = rnd.matrix;
+        document.getElementById('presetSelect').value = 'random';
+        rebuildAndRender(false, true);
+      });
+
+      // کلیدهای جهت‌نما برای حرکت سریع بین گام‌ها
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+        if (e.key === 'ArrowLeft' && state.step < state.frames.length - 1) {
+          stopPlay(); state.step++; renderUI();
+        } else if (e.key === 'ArrowRight' && state.step > 0) {
+          stopPlay(); state.step--; renderUI();
+        }
+      });
+
+      // راه‌اندازی اولیه پس از بارگذاری صفحه
+      window.addEventListener('load', () => {
+        rebuildAndRender(false, true);
+      });
+    })();
+  </script>
+</body>
+</html>

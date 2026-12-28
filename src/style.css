@@ -1,0 +1,145 @@
+html, body {
+  font-family: 'Vazirmatn', system-ui, sans-serif;
+  background-color: #0b1120;
+  color: #f1f5f9;
+}
+
+.ltr-mono {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* جداول فشرده و قابل استفاده مجدد برای تمام الگوریتم‌ها (D, D*, DP, ...) */
+.algo-table {
+  border-collapse: separate;
+  border-spacing: 3px;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  margin: 0 auto;
+}
+
+.algo-table th {
+  min-width: 44px;
+  height: 28px;
+  padding: 0 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #94a3b8;
+  text-align: center;
+  border-radius: 6px;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.algo-table td {
+  min-width: 44px;
+  height: 30px;
+  font-size: 12px;
+  text-align: center;
+  border-radius: 6px;
+  background-color: #0f172a;
+  border: 1px solid #1e293b;
+  color: #e2e8f0;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s, box-shadow 0.12s;
+  padding: 0;
+}
+
+.algo-table td.diag {
+  background-color: rgba(15, 23, 42, 0.4);
+  color: #475569;
+  border-color: rgba(30, 41, 59, 0.5);
+}
+
+.algo-table td.summary-col {
+  background-color: rgba(245, 158, 11, 0.08);
+  border-color: rgba(245, 158, 11, 0.25);
+  color: #fbbf24;
+  font-weight: 700;
+}
+
+.algo-table td.win-cell {
+  background-color: rgba(16, 185, 129, 0.18);
+  border-color: #10b981;
+  color: #6ee7b7;
+  font-weight: 700;
+}
+
+.algo-table td.cross-hl {
+  background-color: rgba(56, 189, 248, 0.22) !important;
+  border-color: #38bdf8 !important;
+  color: #e0f2fe !important;
+  box-shadow: 0 0 0 1px #38bdf8;
+}
+
+.algo-table th.cross-hl-head {
+  background-color: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+
+/* ورودی عددی داخل سلول‌های جدول */
+.algo-input {
+  width: 42px;
+  height: 28px;
+  background: transparent;
+  border: none;
+  color: #f8fafc;
+  text-align: center;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+  -moz-appearance: textfield;
+}
+
+.algo-input::-webkit-outer-spin-button,
+.algo-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.algo-input:focus {
+  background-color: rgba(99, 102, 241, 0.2);
+  border-radius: 5px;
+}
+
+/* استایل‌های SVG گراف/درخت D3 */
+.d3-node {
+  cursor: grab;
+}
+
+.d3-node:active {
+  cursor: grabbing;
+}
+
+.d3-node circle {
+  transition: stroke 0.15s, stroke-width 0.15s, filter 0.15s;
+}
+
+.d3-node.cross-hl circle {
+  stroke: #38bdf8 !important;
+  stroke-width: 3.5px !important;
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.85));
+}
+
+.d3-edge.cross-hl {
+  stroke: #38bdf8 !important;
+  stroke-width: 3.5px !important;
+}
+
+/* اسکرول‌بار ظریف */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 9999px;
+}
